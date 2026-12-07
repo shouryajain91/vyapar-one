@@ -79,6 +79,7 @@ export default async function DevelopersPage() {
                 <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="send" defaultChecked /> Send messages</label>
                 <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="read" defaultChecked /> Read message status</label>
                 <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="templates" defaultChecked /> List templates</label>
+                <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="templates:write" /> Create and delete templates</label>
               </div>
             </fieldset>
             <div>
@@ -130,7 +131,7 @@ export default async function DevelopersPage() {
             <legend className={labelCls}>Send me</legend>
             <div className="flex flex-wrap gap-4 text-sm text-slate-700">
               {EVENT_TYPES.map((e) => (
-                <label key={e} className="flex items-center gap-2"><input type="checkbox" name="events" value={e} defaultChecked /> {e === "message.status" ? "Delivery updates (delivered, read, failed)" : "Customer replies and button taps"}</label>
+                <label key={e} className="flex items-center gap-2"><input type="checkbox" name="events" value={e} defaultChecked /> {e === "message.status" ? "Delivery updates (delivered, read, failed)" : e === "template.status" ? "Template approved or rejected" : "Customer replies and button taps"}</label>
               ))}
             </div>
           </fieldset>

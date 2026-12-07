@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase-server";
 import { decrypt } from "@/lib/crypto";
 import { raiseAlert, resolveAlert } from "@/lib/alerts";
 
-export const EVENT_TYPES = ["message.status", "message.received"] as const;
+export const EVENT_TYPES = ["message.status", "message.received", "template.status"] as const;
 export const newSecret = () => "whsec_" + randomBytes(24).toString("base64url");
 
 export function sign(secret: string, timestamp: number, body: string) {

@@ -103,8 +103,39 @@ export default function DocsPage() {
         <P>Filters: <code>status</code> (sent, delivered, read, failed, received), <code>customer</code>, <code>reference</code>, <code>batch_id</code>, <code>since</code>, <code>until</code>, <code>direction</code> (outbound default, or inbound), <code>limit</code> (max 100). The answer has <code>data</code> and <code>next_cursor</code>; pass it back as <code>cursor</code> for the next page.</P>
       </Card>
 
-      <Card title="Templates and key check" description="GET /templates · GET /me" className="mb-6">
-        <P><code>GET /templates</code> lists your approved templates and what each needs: <code>body_variables</code> (how many), <code>header_text</code>, <code>header_media</code> and <code>url_buttons</code>. <code>GET /me</code> shows the key&apos;s permissions, rate limit, and the number&apos;s connection, quality and sending-limit tier.</P>
+      <Card title="Templates" description="GET /templates · POST /templates · GET /templates/{name} · DELETE /templates/{name}" className="mb-6">
+        <P><code>GET /templates</code> lists your <strong>approved</strong> templates and what each needs when sending: <code>body_variables</code> (how many), <code>header_text</code>, <code>header_media</code> and <code>url_buttons</code>. Add <code>?status=all</code> (or <code>pending</code>, <code>rejected</code>, <code>paused</code>…) to see others, and <code>?language=hi</code> to filter. <code>GET /me</code> shows the key&apos;s permissions, rate limit, and the number&apos;s connection, quality and sending-limit tier.</P>
+        <H>Create a template</H>
+        <P>Needs the <strong>Create and delete templates</strong> permission on the key. The template goes to WhatsApp for review, which usually takes minutes but can take up to 24 hours. It starts as <code>pending</code>; you can send it only once it&apos;s <code>approved</code>. Names use lowercase letters, numbers and underscores, and each name and language can exist once. Up to 30 submissions per hour.</P>
+        <Code>{`curl -X POST ${BASE}/templates \\
+  -H "Authorization: Bearer vp_live_YOUR_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "name": "order_update",
+    "language": "en_US",
+    "category": "utility",
+    "header": { "format": "text", "text": "Order {{1}}", "example": "#1234" },
+    "body": "Hi {{1}}, your order {{2}} is on its way.",
+    "examples": ["Asha", "#1234"],
+    "footer": "Thanks for shopping with us",
+    "buttons": [
+      { "type": "quick_reply", "text": "Track order" },
+      { "type": "url", "text": "View order", "url": "https://shop.example.com/orders/{{1}}", "example": "https://shop.example.com/orders/1234" },
+      { "type": "phone_number", "text": "Call us", "phone_number": "+919876543210" }
+    ]
+  }'
+
+// 201
+{ "name": "order_update", "language": "en_US", "category": "utility", "status": "pending",
+  "rejected_reason": null, "body": "Hi {{1}}, …", "header": { "format": "text", "text": "Order {{1}}" },
+  "footer": "…", "buttons": [ … ], "updated_at": "…" }`}</Code>
+        <P><code>category</code>: <code>utility</code> or <code>marketing</code> (WhatsApp may change it; check the answer). <code>language</code>: en_US, en_GB, hi, mr, gu, ta, te, bn, kn, ml or pa. <code>examples</code>: one sample value for each {"{{n}}"} in the body, in order. Variables must be numbered {"{{1}}, {{2}}…"} without gaps, and the text can&apos;t start or end with one. Body up to 1024 characters; header text up to 60 (one variable at most); footer up to 60, no variables. Buttons: up to 10 in total, 2 link buttons, 1 call button; labels up to 25 characters; a link may end with one {"{{1}}"}.</P>
+        <H>Image, video or PDF header</H>
+        <P>Send a small sample, which is only what WhatsApp&apos;s reviewers see (you pick the real file when sending). JPG or PNG for image, MP4 for video, PDF for document; under 3 MB.</P>
+        <Code>{`"header": { "format": "image",
+            "sample": { "content_base64": "iVBORw0KGgo…", "mime_type": "image/png", "file_name": "banner.png" } }`}</Code>
+        <H>Check the result</H>
+        <P><code>GET /templates/order_update</code> returns every language with its <code>status</code> (<code>pending</code>, <code>approved</code>, <code>rejected</code>, <code>paused</code>, <code>disabled</code>) and, if rejected, <code>rejected_reason</code>. Or subscribe your webhook to <strong>Template approved or rejected</strong> and we send you <code>template.status</code> as soon as WhatsApp decides. <code>DELETE /templates/order_update</code> removes it, in every language.</P>
       </Card>
 
       <Card title="Webhooks" description="Delivery updates and replies, sent to your server" className="mb-6">
@@ -119,6 +150,12 @@ export default function DocsPage() {
     "status": "delivered", "reference": "order-1234", "template": "order_update",
     "error": null, "timestamp": "2026-11-15T12:00:04Z"
   }
+}
+
+// template.status  (WhatsApp approved, rejected or paused one of your templates)
+{
+  "id": "evt_8850", "type": "template.status", "created_at": "…",
+  "data": { "name": "order_update", "language": "en_US", "status": "rejected", "reason": "INVALID_FORMAT" }
 }
 
 // message.received  (customer replies and button taps)
@@ -148,6 +185,9 @@ function verify(rawBody, header, secret) {
                 ["401 unauthorized", "Missing, wrong or revoked key."],
                 ["403 forbidden / ip_not_allowed", "The key lacks the permission, or the request came from an address not on its list."],
                 ["400 invalid_number / invalid_request / invalid_json", "Fix the request and try again."],
+                ["400 invalid_template", "The template breaks a WhatsApp rule. The message says which, and field names the input."],
+                ["409 template_exists", "That name and language already exist. Delete it first, or pick a new name."],
+                ["422 template_rejected", "WhatsApp refused the template when it was submitted. The message says why."],
                 ["404 template_not_found · 422 template_not_approved", "The template doesn't exist in that language, or isn't approved yet."],
                 ["422 invalid_variables", "A required variable, header media or button value is missing."],
                 ["422 opted_out", "The customer replied STOP. Not sent."],

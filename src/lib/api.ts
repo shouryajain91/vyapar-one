@@ -114,9 +114,9 @@ export function fail(status: number, code: string, message: string, extra?: Reco
   return r;
 }
 
-export async function readJson(req: NextRequest): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; res: NextResponse }> {
+export async function readJson(req: NextRequest, maxChars = 1_000_000): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; res: NextResponse }> {
   const text = await req.text();
-  if (text.length > 1_000_000) return { ok: false, res: fail(413, "payload_too_large", "The request body is too large.") };
+  if (text.length > maxChars) return { ok: false, res: fail(413, "payload_too_large", "The request body is too large.") };
   try {
     const body = JSON.parse(text);
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error();

@@ -213,6 +213,14 @@ async function handleTemplateStatus(
   }
   await q;
 
+  // Tell the client's server too (API users create templates and wait for the verdict).
+  await emitEvent(account.client_id, null, "template.status", {
+    name,
+    language: value.message_template_language ?? null,
+    status: event.toLowerCase(),
+    reason: value.reason && value.reason !== "NONE" ? value.reason : null,
+  });
+
   // Tell the business when a template stops working, and clear it when it's back.
   const lang = value.message_template_language ?? "";
   const bad = ["PAUSED", "DISABLED", "FLAGGED", "REJECTED"];

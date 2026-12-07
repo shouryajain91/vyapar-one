@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 export const KEY_PREFIX = "vp_live_";
-export const SCOPES = ["send", "read", "templates"] as const;
+export const SCOPES = ["send", "read", "templates", "templates:write"] as const;
 export type Scope = (typeof SCOPES)[number];
 
 export const hashKey = (key: string) => createHash("sha256").update(key).digest("hex");

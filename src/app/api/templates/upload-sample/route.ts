@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GRAPH_VERSION, getWaContext, graphErrorMessage } from "@/lib/wa-context";
+import { getWaContext } from "@/lib/wa-context";
+import { uploadTemplateSample } from "@/lib/template-sample";
 import { SAMPLE_MAX_BYTES, SAMPLE_RULES } from "@/lib/template-validate";
 
 /**
@@ -29,44 +30,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const appId = process.env.META_APP_ID!;
   const bytes = Buffer.from(await file.arrayBuffer());
-
-  // Try the client's token first, then the app token.
-  const tokens = [ctx.accessToken, `${appId}|${process.env.META_APP_SECRET}`];
-  let lastError = "Upload failed";
-
-  for (const token of tokens) {
-    try {
-      const startUrl =
-        `https://graph.facebook.com/${GRAPH_VERSION}/${appId}/uploads` +
-        `?file_name=${encodeURIComponent(file.name)}&file_length=${bytes.length}` +
-        `&file_type=${encodeURIComponent(file.type)}`;
-      const startRes = await fetch(startUrl, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const start = await startRes.json().catch(() => ({}));
-      if (!startRes.ok || !start.id) {
-        lastError = graphErrorMessage(start);
-        console.error("Upload session failed:", JSON.stringify(start));
-        continue;
-      }
-
-      const upRes = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${start.id}`, {
-        method: "POST",
-        headers: { Authorization: `OAuth ${token}`, file_offset: "0" },
-        body: bytes,
-      });
-      const up = await upRes.json().catch(() => ({}));
-      if (upRes.ok && up.h) {
-        return NextResponse.json({ handle: up.h, name: file.name });
-      }
-      lastError = graphErrorMessage(up);
-      console.error("Upload failed:", JSON.stringify(up));
-    } catch (err) {
-      console.error("Upload threw:", err);
-    }
-  }
-  return NextResponse.json({ error: lastError }, { status: 502 });
+  const r = await uploadTemplateSample(ctx.accessToken, bytes, file.name, file.type);
+  if (r.ok) return NextResponse.json({ handle: r.handle, name: file.name });
+  return NextResponse.json({ error: r.error }, { status: 502 });
 }
