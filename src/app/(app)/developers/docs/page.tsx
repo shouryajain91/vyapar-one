@@ -59,8 +59,24 @@ export default function DocsPage() {
   "error": null,
   "created_at": "2026-11-15T12:00:00Z"
 }`}</Code>
-        <H>Free-text messages</H>
-        <P>Allowed only within 24 hours of the customer&apos;s last message to you: <code>{`{"to": "…", "type": "text", "text": "Thanks! Your order has shipped."}`}</code>. Otherwise you get <code>outside_window</code>; send a template instead.</P>
+        <H>Free text and reply buttons (chatbots)</H>
+        <P>Both are allowed only within 24 hours of the customer&apos;s last message to you; otherwise you get <code>outside_window</code> and must send a template.</P>
+        <Code>{`{ "to": "919876543210", "type": "text", "text": "Thanks! Your order has shipped." }
+
+{ "to": "919876543210", "type": "interactive",
+  "interactive": {
+    "header": "Choose a course",         // optional, up to 60 characters
+    "body": "Which would you like to explore?",   // required, up to 1024
+    "footer": "Reply anytime",           // optional, up to 60
+    "buttons": [                         // 1 to 3; id up to 256, title up to 20 characters
+      { "id": "course_mba",  "title": "MBA" },
+      { "id": "course_btech", "title": "B.Tech" }
+    ]
+  },
+  "reference": "chat-77-turn-3" }`}</Code>
+        <P>When the customer taps a button you receive a <code>message.received</code> webhook with <code>type: &quot;interactive&quot;</code>, <code>text</code> = the button title and <code>button_payload</code> = the button <code>id</code>, plus <code>reply_to_wa_id</code> = the <code>wa_message_id</code> of the message that carried the buttons.</P>
+        <H>Mark a customer&apos;s message as read</H>
+        <P><code>POST /messages/{"{id}"}/read</code>, where <code>id</code> is the <code>message_id</code> from the <code>message.received</code> webhook. Needs the <code>send</code> permission. Answer: <code>{`{"id": "…", "read": true}`}</code>.</P>
         <H>Safe retries</H>
         <P>Add an <code>Idempotency-Key</code> header (up to 100 characters, kept for 24 hours). If your request times out, send it again with the same key: you&apos;ll get the original answer and the customer will not get a duplicate. Using the same key with a different body returns <code>idempotency_mismatch</code>. A <code>reference</code> (your order or invoice number) is stored with the message and returned everywhere.</P>
       </Card>
@@ -92,7 +108,7 @@ export default function DocsPage() {
       </Card>
 
       <Card title="Webhooks" description="Delivery updates and replies, sent to your server" className="mb-6">
-        <P>Add your https address on the <strong>Keys &amp; webhooks</strong> tab. We POST JSON, and your server should answer with any 2xx within 8 seconds. If it doesn&apos;t, we retry after 1, 5, 30 and 120 minutes, then stop and show an alert. Events can arrive more than once or out of order: use <code>id</code> to ignore repeats.</P>
+        <P>Add your https address on the <strong>Keys &amp; webhooks</strong> tab. We don&apos;t send a verification challenge (unlike Meta&apos;s own webhooks): the address is saved as is, and <strong>Send test</strong> posts a <code>webhook.test</code> event to try it. We POST JSON, and your server should answer with any 2xx within 8 seconds. If it doesn&apos;t, we retry after 1, 5, 30 and 120 minutes, then stop and show an alert. Events can arrive more than once or out of order: use <code>id</code> to ignore repeats.</P>
         <Code>{`// message.status  (delivered, read or failed; the “sent” status is already in the send answer)
 {
   "id": "evt_8841",

@@ -51,8 +51,8 @@ export const MESSAGE_COLUMNS =
 export async function sendApiMessage(key: ApiKeyCtx, input: Record<string, unknown>): Promise<ApiResult> {
   const to = normalizeNumber(String(input.to ?? ""));
   if (!to) return fail(400, "invalid_number", "`to` must be the customer's number with country code, like 919876543210.");
-  const type = input.type === "text" ? "text" : input.type === "template" || input.template ? "template" : null;
-  if (!type) return fail(400, "invalid_request", 'Set `type` to "template" or "text".');
+  const type = input.type === "text" ? "text" : input.type === "interactive" ? "interactive" : input.type === "template" || input.template ? "template" : null;
+  if (!type) return fail(400, "invalid_request", 'Set `type` to "template", "text" or "interactive".');
   const reference = str(input.reference, 100);
   if (input.reference !== undefined && reference === undefined) return fail(400, "invalid_request", "`reference` must be a string.");
 
@@ -110,9 +110,44 @@ export async function sendApiMessage(key: ApiKeyCtx, input: Record<string, unkno
       return fail(422, "invalid_variables", (e as Error).message);
     }
   } else {
-    const text = str(input.text, 4096)?.trim();
-    if (!text) return fail(400, "invalid_request", "`text` is required for text messages.");
-    // Free text is only allowed while the customer's 24-hour window is open.
+    // Free text and reply buttons are only allowed while the customer's 24-hour window is open.
+    let msgPayload: Record<string, unknown>;
+    if (type === "text") {
+      const text = str(input.text, 4096)?.trim();
+      if (!text) return fail(400, "invalid_request", "`text` is required for text messages.");
+      msgPayload = { type: "text", text: { body: text } };
+      storedBody = text;
+    } else {
+      const i = (input.interactive ?? {}) as Record<string, unknown>;
+      const bodyText = str(i.body, 1024)?.trim();
+      if (!bodyText) return fail(400, "invalid_request", "`interactive.body` is required (up to 1024 characters).");
+      const raw = Array.isArray(i.buttons) ? (i.buttons as Record<string, unknown>[]) : [];
+      if (raw.length < 1 || raw.length > 3) return fail(400, "invalid_request", "`interactive.buttons` needs 1 to 3 buttons.");
+      const buttons: { type: "reply"; reply: { id: string; title: string } }[] = [];
+      for (const b of raw) {
+        const id = typeof b?.id === "string" ? b.id.trim() : "";
+        const title = typeof b?.title === "string" ? b.title.trim() : "";
+        if (!id || id.length > 256) return fail(400, "invalid_request", "Each button needs an `id` of up to 256 characters.");
+        if (!title || title.length > 20) return fail(400, "invalid_request", "Each button `title` must be 1 to 20 characters.");
+        buttons.push({ type: "reply", reply: { id, title } });
+      }
+      if (new Set(buttons.map((b) => b.reply.id)).size !== buttons.length || new Set(buttons.map((b) => b.reply.title)).size !== buttons.length) {
+        return fail(400, "invalid_request", "Button ids and titles must each be different.");
+      }
+      const header = str(i.header, 60)?.trim();
+      const footer = str(i.footer, 60)?.trim();
+      msgPayload = {
+        type: "interactive",
+        interactive: {
+          type: "button",
+          ...(header ? { header: { type: "text", text: header } } : {}),
+          body: { text: bodyText },
+          ...(footer ? { footer: { text: footer } } : {}),
+          action: { buttons },
+        },
+      };
+      storedBody = [header, bodyText, footer].filter(Boolean).join("\n") + "\n[" + buttons.map((b) => b.reply.title).join(" | ") + "]";
+    }
     const since = new Date(Date.now() - 24 * 3600_000).toISOString();
     const { data: inbound } = await db
       .from("messages")
@@ -124,10 +159,9 @@ export async function sendApiMessage(key: ApiKeyCtx, input: Record<string, unkno
       .gte("created_at", since)
       .limit(1);
     if (!inbound?.length) {
-      return fail(422, "outside_window", "Free-text messages can only be sent within 24 hours of the customer's last message. Send an approved template instead.");
+      return fail(422, "outside_window", "Free-text and button messages can only be sent within 24 hours of the customer's last message. Send an approved template instead.");
     }
-    payload = { messaging_product: "whatsapp", to, type: "text", text: { body: text } };
-    storedBody = text;
+    payload = { messaging_product: "whatsapp", to, ...msgPayload };
   }
 
   let res: Response;

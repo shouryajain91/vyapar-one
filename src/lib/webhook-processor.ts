@@ -67,7 +67,7 @@ export async function processPayload(payload: WhatsAppWebhookPayload) {
           message_type: msg.type,
           body: extractBody(msg),
           reply_to_wa_id: msg.context?.id ?? null,
-          button_payload: msg.button?.payload ?? msg.interactive?.button_reply?.id ?? null,
+          button_payload: msg.button?.payload ?? msg.interactive?.button_reply?.id ?? msg.interactive?.list_reply?.id ?? null,
           status: "received",
           raw_payload: msg,
         }).select("id").single();
@@ -79,7 +79,7 @@ export async function processPayload(payload: WhatsAppWebhookPayload) {
           name: names.get(msg.from) ?? null,
           type: msg.type,
           text: extractBody(msg),
-          button_payload: msg.button?.payload ?? msg.interactive?.button_reply?.id ?? null,
+          button_payload: msg.button?.payload ?? msg.interactive?.button_reply?.id ?? msg.interactive?.list_reply?.id ?? null,
           reply_to_wa_id: msg.context?.id ?? null,
           timestamp: msg.timestamp ? new Date(Number(msg.timestamp) * 1000).toISOString() : new Date().toISOString(),
         });
@@ -296,7 +296,7 @@ export interface WhatsAppInboundMessage {
   button?: { text: string; payload?: string };
   interactive?: {
     button_reply?: { title: string; id?: string };
-    list_reply?: { title: string };
+    list_reply?: { title: string; id?: string };
   };
   image?: { caption?: string };
   video?: { caption?: string };
