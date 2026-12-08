@@ -59,8 +59,8 @@ export default function DocsPage() {
   "error": null,
   "created_at": "2026-11-15T12:00:00Z"
 }`}</Code>
-        <H>Free text and reply buttons (chatbots)</H>
-        <P>Both are allowed only within 24 hours of the customer&apos;s last message to you; otherwise you get <code>outside_window</code> and must send a template.</P>
+        <H>Free text, images, reply buttons and list menus (chatbots)</H>
+        <P>All of these are allowed only within 24 hours of the customer&apos;s last message to you; otherwise you get <code>outside_window</code> and must send a template.</P>
         <Code>{`{ "to": "919876543210", "type": "text", "text": "Thanks! Your order has shipped." }
 
 { "to": "919876543210", "type": "interactive",
@@ -75,6 +75,30 @@ export default function DocsPage() {
   },
   "reference": "chat-77-turn-3" }`}</Code>
         <P>When the customer taps a button you receive a <code>message.received</code> webhook with <code>type: &quot;interactive&quot;</code>, <code>text</code> = the button title and <code>button_payload</code> = the button <code>id</code>, plus <code>reply_to_wa_id</code> = the <code>wa_message_id</code> of the message that carried the buttons.</P>
+        <P>An image is sent as <code>type: &quot;image&quot;</code>, from a public <strong>https</strong> link to a JPG or PNG up to 5 MB. WhatsApp fetches the file itself, so the link must open without a login. The caption is optional, up to 1024 characters. Same 24-hour rule.</P>
+        <Code>{`{ "to": "919876543210", "type": "image",
+  "image": { "link": "https://cdn.example.com/iit-delhi.jpg", "caption": "IIT Delhi, B.Tech CSE" },
+  "reference": "chat-77-turn-4" }`}</Code>
+        <P>A list menu is an <code>interactive</code> message with <code>sections</code> instead of <code>buttons</code> (or set <code>&quot;type&quot;: &quot;list&quot;</code>). The customer taps <code>button</code> to open it and picks one row. Up to <strong>10 rows in total</strong>; a row <code>id</code> is up to 200 characters and must be different, a row <code>title</code> up to 24, a <code>description</code> up to 72 (optional). With more than one section, each section needs a <code>title</code> (up to 24). The list <code>header</code> is text only, and <code>button</code> (1 to 20 characters) defaults to &ldquo;Choose&rdquo;.</P>
+        <Code>{`{ "to": "919876543210", "type": "interactive",
+  "interactive": {
+    "type": "list",
+    "header": "Colleges for you",         // optional, up to 60
+    "body": "Pick one to see details",    // required, up to 1024
+    "footer": "Based on your JEE rank",   // optional, up to 60
+    "button": "View colleges",            // up to 20
+    "sections": [
+      { "title": "Dream",                 // required when there is more than one section
+        "rows": [
+          { "id": "col_iitd", "title": "IIT Delhi",  "description": "B.Tech CSE · Delhi" },
+          { "id": "col_iitb", "title": "IIT Bombay" }
+        ] },
+      { "title": "Safe",
+        "rows": [ { "id": "col_dtu", "title": "DTU", "description": "B.Tech CSE · Delhi" } ] }
+    ]
+  },
+  "reference": "chat-77-turn-5" }`}</Code>
+        <P>When the customer picks a row you receive <code>message.received</code> with <code>type: &quot;interactive&quot;</code>, <code>text</code> = the row title and <code>button_payload</code> = the row <code>id</code>, plus <code>reply_to_wa_id</code>. The answer to a send is the same as for text: <code>{`{"id": "…", "status": "sent", "type": "image" | "interactive", …}`}</code>. If the image link can't be fetched, WhatsApp refuses it and you get <code>whatsapp_error</code> with the reason.</P>
         <H>Mark a customer&apos;s message as read</H>
         <P><code>POST /messages/{"{id}"}/read</code>, where <code>id</code> is the <code>message_id</code> from the <code>message.received</code> webhook. Needs the <code>send</code> permission. Answer: <code>{`{"id": "…", "read": true}`}</code>.</P>
         <H>Safe retries</H>

@@ -1,3 +1,4 @@
+import { buildImage, buildList } from "@/lib/api-freeform";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { decrypt } from "@/lib/crypto";
 import { normalizeNumber } from "@/lib/phone";
@@ -51,8 +52,8 @@ export const MESSAGE_COLUMNS =
 export async function sendApiMessage(key: ApiKeyCtx, input: Record<string, unknown>): Promise<ApiResult> {
   const to = normalizeNumber(String(input.to ?? ""));
   if (!to) return fail(400, "invalid_number", "`to` must be the customer's number with country code, like 919876543210.");
-  const type = input.type === "text" ? "text" : input.type === "interactive" ? "interactive" : input.type === "template" || input.template ? "template" : null;
-  if (!type) return fail(400, "invalid_request", 'Set `type` to "template", "text" or "interactive".');
+  const type = input.type === "text" ? "text" : input.type === "image" ? "image" : input.type === "interactive" ? "interactive" : input.type === "template" || input.template ? "template" : null;
+  if (!type) return fail(400, "invalid_request", 'Set `type` to "template", "text", "image" or "interactive".');
   const reference = str(input.reference, 100);
   if (input.reference !== undefined && reference === undefined) return fail(400, "invalid_request", "`reference` must be a string.");
 
@@ -110,15 +111,28 @@ export async function sendApiMessage(key: ApiKeyCtx, input: Record<string, unkno
       return fail(422, "invalid_variables", (e as Error).message);
     }
   } else {
-    // Free text and reply buttons are only allowed while the customer's 24-hour window is open.
+    // Free text, images, reply buttons and lists are only allowed while the customer's 24-hour window is open.
     let msgPayload: Record<string, unknown>;
     if (type === "text") {
       const text = str(input.text, 4096)?.trim();
       if (!text) return fail(400, "invalid_request", "`text` is required for text messages.");
       msgPayload = { type: "text", text: { body: text } };
       storedBody = text;
+    } else if (type === "image") {
+      const b = buildImage(input.image);
+      if (!b.ok) return fail(400, "invalid_request", b.message);
+      msgPayload = b.msg;
+      storedBody = b.stored;
+    } else if (((input.interactive ?? {}) as Record<string, unknown>).type === "list" || ((input.interactive ?? {}) as Record<string, unknown>).sections !== undefined) {
+      const i = (input.interactive ?? {}) as Record<string, unknown>;
+      if (i.type !== undefined && i.type !== "list") return fail(400, "invalid_request", '`interactive.type` must be "button" or "list".');
+      const b = buildList(i);
+      if (!b.ok) return fail(400, "invalid_request", b.message);
+      msgPayload = b.msg;
+      storedBody = b.stored;
     } else {
       const i = (input.interactive ?? {}) as Record<string, unknown>;
+      if (i.type !== undefined && i.type !== "button") return fail(400, "invalid_request", '`interactive.type` must be "button" or "list".');
       const bodyText = str(i.body, 1024)?.trim();
       if (!bodyText) return fail(400, "invalid_request", "`interactive.body` is required (up to 1024 characters).");
       const raw = Array.isArray(i.buttons) ? (i.buttons as Record<string, unknown>[]) : [];
@@ -159,7 +173,7 @@ export async function sendApiMessage(key: ApiKeyCtx, input: Record<string, unkno
       .gte("created_at", since)
       .limit(1);
     if (!inbound?.length) {
-      return fail(422, "outside_window", "Free-text and button messages can only be sent within 24 hours of the customer's last message. Send an approved template instead.");
+      return fail(422, "outside_window", "Free-text, image, button and list messages can only be sent within 24 hours of the customer's last message. Send an approved template instead.");
     }
     payload = { messaging_product: "whatsapp", to, ...msgPayload };
   }
