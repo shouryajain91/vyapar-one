@@ -14,10 +14,14 @@ export default async function DevelopersPage() {
   const ctx = await getSessionContext();
   if (!ctx) redirect("/login");
   const db = supabaseAdmin();
-  const [{ data: keys }, { data: hooks }] = await Promise.all([
+  const [{ data: keys }, { data: hooks }, { data: recent }] = await Promise.all([
     db.from("api_keys").select("id, name, key_prefix, phone_number_id, scopes, ip_allowlist, created_at, last_used_at, revoked_at").eq("client_id", ctx.client_id).order("created_at", { ascending: false }).limit(50),
     db.from("webhook_endpoints").select("id, url, events, phone_number_id, active, consecutive_failures, created_at").eq("client_id", ctx.client_id).order("created_at", { ascending: false }),
+    db.from("webhook_deliveries").select("id, endpoint_id, event_type, status, attempts, last_http_status, last_error, created_at").eq("client_id", ctx.client_id).order("id", { ascending: false }).limit(80),
   ]);
+  // Newest delivery per webhook, so "Send test" shows its result right here.
+  const lastByHook = new Map<string, NonNullable<typeof recent>[number]>();
+  for (const d of recent ?? []) if (!lastByHook.has(d.endpoint_id)) lastByHook.set(d.endpoint_id, d);
   const label = (pn: string | null) => (pn ? ctx.accounts.find((a) => a.phone_number_id === pn)?.display_name ?? pn : "All numbers");
 
   return (
@@ -99,6 +103,22 @@ export default async function DevelopersPage() {
                 <div className="min-w-0">
                   <p className="truncate font-mono text-xs text-slate-900">{h.url}</p>
                   <p className="mt-1 text-xs text-slate-500">{(h.events as string[]).join(", ")} · {label(h.phone_number_id)}</p>
+                  {(() => {
+                    const d = lastByHook.get(h.id);
+                    if (!d) return <p className="mt-1 text-xs text-slate-400">No deliveries yet. Click “Send test”.</p>;
+                    const what = d.event_type === "webhook.test" ? "Test" : d.event_type;
+                    const ok = d.status === "done";
+                    const retrying = d.status === "pending";
+                    return (
+                      <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                        <Badge tone={ok ? "green" : retrying ? "amber" : "red"}>
+                          {ok ? `${what} delivered${d.last_http_status ? ` (HTTP ${d.last_http_status})` : ""}` : retrying ? `${what} failed, retrying` : `${what} failed, gave up`}
+                        </Badge>
+                        <span>{formatDateTime(d.created_at)}</span>
+                        {!ok && d.last_error && <span className="text-red-700">{d.last_error}</span>}
+                      </p>
+                    );
+                  })()}
                   {!h.active && <p className="mt-1"><Badge tone="amber">Off{h.consecutive_failures > 0 ? " (delivery kept failing)" : ""}</Badge></p>}
                 </div>
                 <div className="flex gap-2">
