@@ -130,6 +130,15 @@ export default function DocsPage() {
   "rejected_reason": null, "body": "Hi {{1}}, …", "header": { "format": "text", "text": "Order {{1}}" },
   "footer": "…", "buttons": [ … ], "updated_at": "…" }`}</Code>
         <P><code>category</code>: <code>utility</code> or <code>marketing</code> (WhatsApp may change it; check the answer). <code>language</code>: en_US, en_GB, hi, mr, gu, ta, te, bn, kn, ml or pa. <code>examples</code>: one sample value for each {"{{n}}"} in the body, in order. Variables must be numbered {"{{1}}, {{2}}…"} without gaps, and the text can&apos;t start or end with one. Body up to 1024 characters; header text up to 60 (one variable at most); footer up to 60, no variables. Buttons: up to 10 in total, 2 link buttons, 1 call button; labels up to 25 characters; a link may end with one {"{{1}}"}.</P>
+        <H>Choice menu (up to 10 buttons)</H>
+        <P>For a &ldquo;pick one&rdquo; menu that you can send to customers who haven&apos;t written to you, use a template with up to 10 <code>quick_reply</code> buttons (labels up to 25 characters, all different). WhatsApp shows the first ones as buttons and the rest under &ldquo;See all options&rdquo;. It&apos;s reviewed like any template. When the customer taps one we send <code>message.received</code> with <code>type: &quot;button&quot;</code> and the button label in both <code>text</code> and <code>button_payload</code>. For a real list menu with sections, use an interactive message inside the 24-hour window instead.</P>
+        <Code>{`"buttons": [
+  { "type": "quick_reply", "text": "Admissions" },
+  { "type": "quick_reply", "text": "Fees" },
+  { "type": "quick_reply", "text": "Scholarships" },
+  { "type": "quick_reply", "text": "Hostel" },
+  { "type": "quick_reply", "text": "Talk to a counsellor" }
+]`}</Code>
         <H>Image, video or PDF header</H>
         <P>Send a small sample, which is only what WhatsApp&apos;s reviewers see (you pick the real file when sending). JPG or PNG for image, MP4 for video, PDF for document; under 3 MB.</P>
         <Code>{`"header": { "format": "image",

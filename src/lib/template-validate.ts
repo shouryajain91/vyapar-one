@@ -110,6 +110,8 @@ export function validateTemplate(t: TemplateInput): string | null {
   if (buttons.length > 10) return "A template can have at most 10 buttons.";
   if (buttons.filter((b) => b.type === "URL").length > 2) return "At most 2 link buttons are allowed.";
   if (buttons.filter((b) => b.type === "PHONE_NUMBER").length > 1) return "Only 1 call button is allowed.";
+  const labels = buttons.map((b) => b.text.trim().toLowerCase());
+  if (new Set(labels).size !== labels.length) return "Every button needs a different label.";
   for (const b of buttons) {
     const text = b.text.trim();
     if (!text) return "Every button needs a label.";
